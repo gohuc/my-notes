@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Заметки">
+<meta name="theme-color" content="#f5f5ef">
+<title>Заметки</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root {
+    --bg: #f5f5ef;
+    --card: #ffffff;
+    --text: #222222;
+    --muted: #8c8c86;
+    --line: rgba(34, 34, 34, 0.1);
+    --accent: #00c4bb;
+    --accent-deep: #02989e;
+    --danger: #ff5757;
+    --radius: 16px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1c;
+      --card: #2b2b2b;
+      --text: #f5f5ef;
+      --muted: #9a9a94;
+      --line: rgba(255, 255, 255, 0.1);
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
+    display: flex;
+    flex-direction: column;
+    overscroll-behavior: none;
+  }
+
+  header {
+    padding: calc(var(--safe-top) + 14px) 18px 10px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
+  .count { font-size: 13px; color: var(--muted); font-weight: 500; }
+  .search-wrap { padding: 0 14px 8px; }
+  input[type=search] {
+    width: 100%;
+    height: 38px;
+    border: none;
+    border-radius: 11px;
+    background: var(--card);
+    color: var(--text);
+    padding: 0 12px;
+    font: inherit;
+    font-size: 15px;
+    outline: none;
+  }
+  input[type=search]::placeholder { color: var(--muted); }
+
+  main {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 4px 14px calc(96px + var(--safe-bottom));
+  }
+  ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  li {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 13px 14px;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    animation: appear 0.18s ease-out;
+  }
+  @keyframes appear { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .body { flex: 1; min-width: 0; }
+  .title { font-size: 15.5px; font-weight: 600; word-break: break-word; }
+  .text { font-size: 14px; color: var(--muted); margin-top: 3px; white-space: pre-wrap; word-break: break-word; }
+  .date { font-size: 11.5px; color: var(--muted); margin-top: 6px; }
+  .actions { display: flex; flex-direction: column; gap: 2px; flex: none; }
+  .icon-btn {
+    width: 30px; height: 30px;
+    border: none; background: transparent; color: var(--muted);
+    border-radius: 8px; display: grid; place-items: center; font-size: 15px;
+  }
+  .icon-btn:active { background: var(--bg); }
+  .icon-btn.del:active { color: var(--danger); }
+
+  .empty {
+    text-align: center;
+    color: var(--muted);
+    padding: 60px 24px;
+    font-size: 14.5px;
+    line-height: 1.6;
+  }
+  .empty b { display: block; font-size: 17px; color: var(--text); margin-bottom: 6px; }
+
+  .fab {
+    position: fixed;
+    right: 18px;
+    bottom: calc(20px + var(--safe-bottom));
+    width: 58px; height: 58px;
+    border: none; border-radius: 50%;
+    background: linear-gradient(145deg, var(--accent), var(--accent-deep));
+    color: #06211f;
+    font-size: 30px; font-weight: 300; line-height: 1;
+    box-shadow: 0 8px 20px -6px rgba(0, 196, 187, 0.55);
+    display: grid; place-items: center;
+    transition: transform 0.12s;
+  }
+  .fab:active { transform: scale(0.93); }
+
+  .sheet {
+    position: fixed; inset: 0; z-index: 10;
+    background: rgba(0, 0, 0, 0.35);
+    display: flex; align-items: flex-end;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .sheet.open { opacity: 1; pointer-events: auto; }
+  .sheet__inner {
+    width: 100%;
+    background: var(--bg);
+    border-radius: 22px 22px 0 0;
+    padding: 10px 14px calc(14px + var(--safe-bottom));
+    transform: translateY(100%);
+    transition: transform 0.24s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .sheet.open .sheet__inner { transform: none; }
+  .grabber { width: 38px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 12px; }
+  .field {
+    width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--card);
+    color: var(--text);
+    font: inherit;
+    font-size: 15.5px;
+    padding: 11px 12px;
+    outline: none;
+    margin-bottom: 8px;
+  }
+  .field:focus { border-color: var(--accent); }
+  textarea.field { min-height: 130px; resize: none; line-height: 1.45; }
+  .row { display: flex; gap: 8px; margin-top: 4px; }
+  .btn {
+    flex: 1; height: 48px; border: none; border-radius: 13px;
+    font: 600 16px -apple-system, sans-serif; cursor: pointer;
+  }
+  .btn--primary { background: var(--accent-deep); color: #fff; }
+  .btn--ghost { background: var(--card); color: var(--text); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Заметки</h1>
+  <span class="count" id="count"></span>
+</header>
+
+<div class="search-wrap">
+  <input type="search" id="search" placeholder="Поиск по записям" autocomplete="off">
+</div>
+
+<main>
+  <ul id="list"></ul>
+  <div class="empty" id="empty" hidden>
+    <b>Записей пока нет</b>
+    Нажмите «+» внизу, чтобы<br>добавить первую заметку.
+  </div>
+</main>
+
+<button class="fab" id="add" aria-label="Добавить">+</button>
+
+<div class="sheet" id="sheet">
+  <div class="sheet__inner">
+    <div class="grabber"></div>
+    <input class="field" id="title" placeholder="Заголовок" autocomplete="off">
+    <textarea class="field" id="text" placeholder="Текст записи…"></textarea>
+    <div class="row">
+      <button class="btn btn--ghost" id="cancel">Отмена</button>
+      <button class="btn btn--primary" id="save">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var KEY = 'my-notes-v1';
+  var notes = [];
+  var editingId = null;
+  var query = '';
+
+  var listEl = document.getElementById('list');
+  var emptyEl = document.getElementById('empty');
+  var countEl = document.getElementById('count');
+  var sheetEl = document.getElementById('sheet');
+  var titleEl = document.getElementById('title');
+  var textEl = document.getElementById('text');
+  var searchEl = document.getElementById('search');
+
+  /* ---------- хранилище ---------- */
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      notes = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(notes)) notes = [];
+    } catch (e) {
+      notes = [];
+    }
+  }
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(notes));
+    } catch (e) {
+      alert('Не удалось сохранить. Возможно, память устройства заполнена.');
+    }
+  }
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  /* ---------- отрисовка ---------- */
+  function fmt(d) {
+    var dt = new Date(d);
+    var today = new Date();
+    var yest = new Date();
+    yest.setDate(today.getDate() - 1);
+    var same = function (a, b) {
+      return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+    };
+    var t = dt.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    if (same(dt, today)) return 'сегодня, ' + t;
+    if (same(dt, yest)) return 'вчера, ' + t;
+    return dt.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }) + ', ' + t;
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function visible() {
+    var q = query.trim().toLowerCase();
+    var sorted = notes.slice().sort(function (a, b) { return b.updated - a.updated; });
+    if (!q) return sorted;
+    return sorted.filter(function (n) {
+      return (n.title + ' ' + n.text).toLowerCase().indexOf(q) >= 0;
+    });
+  }
+
+  function render() {
+    var items = visible();
+    countEl.textContent = notes.length ? notes.length + ' ' + plural(notes.length) : '';
+
+    if (!items.length) {
+      listEl.innerHTML = '';
+      emptyEl.hidden = false;
+      emptyEl.querySelector('b').textContent = query ? 'Ничего не найдено' : 'Записей пока нет';
+      return;
+    }
+    emptyEl.hidden = true;
+
+    listEl.innerHTML = items.map(function (n) {
+      return '<li data-id="' + n.id + '">' +
+        '<div class="body">' +
+          '<div class="title">' + esc(n.title || 'Без заголовка') + '</div>' +
+          (n.text ? '<div class="text">' + esc(n.text.length > 220 ? n.text.slice(0, 220) + '…' : n.text) + '</div>' : '') +
+          '<div class="date">' + fmt(n.updated) + '</div>' +
+        '</div>' +
+        '<div class="actions">' +
+          '<button class="icon-btn edit" aria-label="Изменить">✎</button>' +
+          '<button class="icon-btn del" aria-label="Удалить">✕</button>' +
+        '</div>' +
+      '</li>';
+    }).join('');
+  }
+
+  function plural(n) {
+    var m10 = n % 10;
+    var m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return 'запись';
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'записи';
+    return 'записей';
+  }
+
+  /* ---------- редактор ---------- */
+  function openSheet(note) {
+    editingId = note ? note.id : null;
+    titleEl.value = note ? note.title : '';
+    textEl.value = note ? note.text : '';
+    sheetEl.classList.add('open');
+    setTimeout(function () { (note ? textEl : titleEl).focus(); }, 220);
+  }
+  function closeSheet() {
+    sheetEl.classList.remove('open');
+    editingId = null;
+  }
+  function commit() {
+    var title = titleEl.value.trim();
+    var text = textEl.value.trim();
+    if (!title && !text) { closeSheet(); return; }
+
+    if (editingId) {
+      var n = notes.find(function (x) { return x.id === editingId; });
+      if (n) { n.title = title; n.text = text; n.updated = Date.now(); }
+    } else {
+      notes.push({ id: uid(), title: title, text: text, created: Date.now(), updated: Date.now() });
+    }
+    save();
+    closeSheet();
+    render();
+  }
+
+  /* ---------- события ---------- */
+  document.getElementById('add').addEventListener('click', function () { openSheet(null); });
+  document.getElementById('cancel').addEventListener('click', closeSheet);
+  document.getElementById('save').addEventListener('click', commit);
+
+  sheetEl.addEventListener('click', function (e) {
+    if (e.target === sheetEl) closeSheet();
+  });
+
+  listEl.addEventListener('click', function (e) {
+    var li = e.target.closest('li');
+    if (!li) return;
+    var id = li.getAttribute('data-id');
+    var note = notes.find(function (x) { return x.id === id; });
+    if (!note) return;
+
+    if (e.target.closest('.del')) {
+      if (confirm('Удалить запись?')) {
+        notes = notes.filter(function (x) { return x.id !== id; });
+        save();
+        render();
+      }
+      return;
+    }
+    openSheet(note);
+  });
+
+  searchEl.addEventListener('input', function () {
+    query = searchEl.value;
+    render();
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeSheet();
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && sheetEl.classList.contains('open')) commit();
+  });
+
+  /* ---------- старт ---------- */
+  load();
+  render();
+})();
+</script>
+</body>
+</html>
